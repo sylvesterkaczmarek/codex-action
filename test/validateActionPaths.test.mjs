@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -20,6 +20,17 @@ function run({ promptFile = "", workingDirectory }) {
     },
   });
 }
+
+test("validates paths after checking write access and before installing Codex", () => {
+  const action = readFileSync(new URL("../action.yml", import.meta.url), "utf8");
+  const start = action.indexOf("    - name: Check repository write access\n");
+  const validate = action.indexOf("    - name: Validate action paths\n");
+  const end = action.indexOf("    - name: Install Codex CLI\n");
+  assert.ok(start >= 0 && start < validate && validate < end);
+  const step = action.slice(validate, action.indexOf("\n    - name: ", validate));
+  assert.match(step, /-u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_RUNTIME_TOKEN/);
+  assert.ok(step.includes('node "$ACTION_PATH/scripts/validateActionPaths.mjs"'));
+});
 
 test("accepts a readable prompt file and existing working directory", () => {
   const root = mkdtempSync(path.join(tmpdir(), "codex-path-test-"));
