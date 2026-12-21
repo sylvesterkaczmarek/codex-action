@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +24,17 @@ function run(overrides = {}) {
     },
   });
 }
+
+test("validates inputs after Node setup and before checking write access", () => {
+  const action = readFileSync(new URL("../action.yml", import.meta.url), "utf8");
+  const start = action.indexOf("    - name: Ensure Node.js available\n");
+  const validate = action.indexOf("    - name: Validate action inputs\n");
+  const end = action.indexOf("    - name: Check repository write access\n");
+  assert.ok(start >= 0 && start < validate && validate < end);
+  const step = action.slice(validate, action.indexOf("\n    - name: ", validate));
+  assert.match(step, /-u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_RUNTIME_TOKEN/);
+  assert.ok(step.includes('node "$ACTION_PATH/scripts/validateActionInputs.mjs"'));
+});
 
 test("accepts compatible inputs", () => {
   const result = run({ CODEX_PROMPT: "Review this change" });
